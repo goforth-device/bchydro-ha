@@ -6,13 +6,18 @@ window, status, reward and the baseline/actual usage BC Hydro judged it by.
 A second request (getPeakSaverEventInfo.html) returns the days the baseline
 was averaged from, which the page only loads when an event is expanded.
 
+BC Hydro serves two layouts of the page: a mobile one (``psm-*`` classes) to
+browsers carrying its BCHydroMobile cookie, and a desktop one (``ps-metric``,
+``ps-event-reward``) to everything else, which is what this integration gets.
+Both are read.
+
 Each event has one card for the household's result and, when smart devices
 are enrolled, extra "Completed / Devices only" cards for the same window. The
 device cards carry no result of their own and are marked ``devices_only``.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 import logging
 import re
 from typing import Any
@@ -69,20 +74,54 @@ def parse_window(day: date, window: str) -> tuple[datetime | None, datetime | No
     if start is None or end is None:
         return None, None
     zone = ZoneInfo(BC_TIME_ZONE)
-    return (
-        datetime.combine(day, start, tzinfo=zone),
-        datetime.combine(day, end, tzinfo=zone),
-    )
+    begins = datetime.combine(day, start, tzinfo=zone)
+    ends = datetime.combine(day, end, tzinfo=zone)
+    if ends <= begins:
+        # "11:30 p.m. to 12:30 a.m." ends on the next day
+        ends = datetime.combine(day + timedelta(days=1), end, tzinfo=zone)
+    return begins, ends
+
+
+#: (metric, its label, its value) in the mobile and the desktop layout
+_METRIC_LAYOUTS = (
+    (".psm-metric-row", ".psm-metric-row-label", ".psm-metric-row-value"),
+    (".ps-metric", ".ps-metric-label", ".ps-metric-value"),
+)
+#: Where the reward is, most detailed first, in either layout
+_REWARD_SELECTORS = (
+    ".psm-reward-value",
+    ".ps-event-reward",
+    ".psm-event-header-reward",
+    ".ps-event-header-reward",
+)
 
 
 def _metrics(card: Tag) -> dict[str, str]:
     """The card's "label: value" metric rows, keyed by lower-case label."""
     rows: dict[str, str] = {}
-    for metric in card.select(".psm-metric-row"):
-        label = _text(metric.select_one(".psm-metric-row-label")).lower()
-        if label:
-            rows[label] = _text(metric.select_one(".psm-metric-row-value"))
+    for metric_sel, label_sel, value_sel in _METRIC_LAYOUTS:
+        for metric in card.select(metric_sel):
+            label = _text(metric.select_one(label_sel)).lower()
+            if label:
+                rows[label] = _text(metric.select_one(value_sel))
     return rows
+
+
+def _status(card: Tag) -> Tag | None:
+    """The status element; the desktop device cards nest one inside another."""
+    for node in card.select(".ps-event-status"):
+        if node.select_one(".ps-event-status") is None:
+            return node
+    return None
+
+
+def _reward_text(card: Tag) -> str:
+    """Text holding the reward ("$3", "Reward: $3"), or "" if there is none."""
+    for selector in _REWARD_SELECTORS:
+        text = _text(card.select_one(selector))
+        if text:
+            return text
+    return ""
 
 
 def _parse_card(card: Tag) -> dict[str, Any] | None:
@@ -96,13 +135,11 @@ def _parse_card(card: Tag) -> dict[str, Any] | None:
     window = _text(card.select_one(".ps-event-time"))
     start, end = parse_window(day, window)
 
-    status_node = card.select_one(".ps-event-status")
+    status_node = _status(card)
     classes = [str(c) for c in status_node.get("class") or []] if status_node else []
     outcome = next((c for c in classes if c != "ps-event-status"), None)
 
-    reward_text = _text(card.select_one(".psm-reward-value")) or _text(
-        card.select_one(".psm-event-header-reward")
-    )
+    reward_text = _reward_text(card)
     metrics = _metrics(card)
     change_text = metrics.get("change", "")
     change = _number(change_text)

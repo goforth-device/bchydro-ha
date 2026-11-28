@@ -28,7 +28,12 @@ from custom_components.bchydro.peak_saver import (
 )
 from custom_components.bchydro.sensor import SENSOR_TYPES, _peak_saver_attributes
 
-TIMELINE = (Path(__file__).parent / "fixtures" / "peak_saver_timeline.html").read_text()
+FIXTURES = Path(__file__).parent / "fixtures"
+# The mobile layout (what a browser shows) and the desktop one (what the
+# integration receives): both must give the same events
+TIMELINE = (FIXTURES / "peak_saver_timeline.html").read_text()
+TIMELINE_DESKTOP = (FIXTURES / "peak_saver_timeline_desktop.html").read_text()
+LAYOUTS = pytest.mark.parametrize("page", [TIMELINE, TIMELINE_DESKTOP], ids=["mobile", "desktop"])
 
 # getPeakSaverEventInfo.html for the Nov 25 2026 event (account id replaced)
 EVENT_INFO = {
@@ -63,8 +68,9 @@ def card(date_text: str = "Wednesday, November 25, 2026", body: str = "") -> str
 # --- Parsing -----------------------------------------------------------------
 
 
-def test_parse_timeline_reads_every_card() -> None:
-    events = parse_timeline(TIMELINE)
+@LAYOUTS
+def test_parse_timeline_reads_every_card(page: str) -> None:
+    events = parse_timeline(page)
 
     assert len(events) == 5
     nov25 = events[0]
@@ -155,6 +161,14 @@ def test_parse_window_unreadable(window: str) -> None:
     assert parse_window(date(2026, 11, 25), window) == (None, None)
 
 
+def test_parse_window_past_midnight_ends_next_day() -> None:
+    first, last = parse_window(date(2026, 11, 25), "11:30 p.m. to 12:30 a.m.")
+    assert first is not None and last is not None
+    assert first.date() == date(2026, 11, 25)
+    assert last.date() == date(2026, 11, 26)
+    assert last.hour == 0 and last.minute == 30
+
+
 def test_parse_clock_midnight() -> None:
     clock = _parse_clock("midnight")
     assert clock is not None and clock.hour == 0
@@ -179,8 +193,9 @@ def test_parse_event_info_tolerates_odd_answers() -> None:
     }
 
 
-def test_latest_result_ignores_device_cards() -> None:
-    events = parse_timeline(TIMELINE)
+@LAYOUTS
+def test_latest_result_ignores_device_cards(page: str) -> None:
+    events = parse_timeline(page)
     latest = latest_result(events)
     assert latest is not None and latest["event_id"] == "1000369"
     assert latest_result([e for e in events if e["devices_only"]]) is None
@@ -368,8 +383,9 @@ async def test_coordinator_not_enrolled(coordinator: BCHydroDataUpdateCoordinato
 # --- Sensor ------------------------------------------------------------------
 
 
-def test_sensor_shows_the_latest_result() -> None:
-    events = parse_timeline(TIMELINE)
+@LAYOUTS
+def test_sensor_shows_the_latest_result(page: str) -> None:
+    events = parse_timeline(page)
     data = {
         "peak_saver": {
             "events": events,
@@ -403,3 +419,19 @@ def test_sensor_without_peak_saver_data() -> None:
     assert _peak_saver_attributes({"peak_saver": {"latest": None}}) == {}
     only_latest = {"peak_saver": {"latest": parse_timeline(TIMELINE)[0]}}
     assert _peak_saver_attributes(only_latest)["recent_events"] == []
+
+
+def test_desktop_device_cards_read_their_inner_status() -> None:
+    devices = parse_timeline(TIMELINE_DESKTOP)[1]
+    assert devices["devices_only"] is True
+    assert (devices["status"], devices["outcome"]) == ("Completed", "success")
+
+
+def test_a_card_whose_only_status_wraps_itself_has_none() -> None:
+    """Defensive: never pick a wrapper without its own status."""
+    from bs4 import BeautifulSoup
+
+    from custom_components.bchydro.peak_saver import _status
+
+    soup = BeautifulSoup(card(), "html.parser")
+    assert _status(soup.select_one(".ps-event-card")) is None
