@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
+### Added
+- Energy sent to the grid, for net metering accounts: BC Hydro's hourly
+  consumption answer already carried it as a GENERATION tier. It is recorded as
+  the `bchydro:energy_generation` statistic (one per account), ready for the
+  Energy dashboard's "Return to grid", and follows BC Hydro's corrections over
+  the same 30-day window as consumption. Same request, no extra load on BC Hydro.
+- **Peak Saver result** sensor: BC Hydro's verdict on the latest Peak Saver
+  event, with the reward, baseline, actual usage, change, target, the days the
+  baseline was averaged from, and the last 10 results. Read from the Peak Saver
+  timeline once per update; the baseline days are fetched once per event.
+  Failures only log: they never hold back the consumption data.
+
 ## [0.2.2] - 2026-11-18
 
 ### Fixed
