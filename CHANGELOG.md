@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-28
+
+### Fixed
+- Peak Saver result: the reward, baseline, actual usage, change and target
+  came back empty. BC Hydro sends the integration the desktop layout of the
+  timeline page, which names these differently from the mobile one a phone
+  browser gets. Both layouts are now read, and the "Devices only" cards of the
+  desktop layout are recognised.
+- Peak Saver windows that run past midnight ("11:30 p.m. to 12:30 a.m.") now
+  end on the next day instead of before they start.
+
 ## [0.3.0] - 2026-11-28
 
 ### Added
