@@ -41,6 +41,7 @@ from .const import (
     PARALLEL_UPDATES,
     SENSOR_BILLING_PERCENTAGE,
     SENSOR_DATA_ARRIVAL_TIME,
+    SENSOR_PEAK_SAVER_RESULT,
     SENSOR_BILLING_PERIOD_START,
     SENSOR_CONSUMPTION_TO_DATE,
     SENSOR_COST_TO_DATE,
@@ -52,6 +53,7 @@ from .const import (
     SENSOR_YESTERDAY_COST,
 )
 from .coordinator import BCHydroDataUpdateCoordinator
+from .peak_saver import RECENT_EVENTS, household_events, public_event
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -129,6 +131,21 @@ def _parse_billing_date(date_str: str | None) -> datetime | None:
         return dt.replace(tzinfo=pacific_tz)
     except (ValueError, TypeError):
         return None
+
+
+def _peak_saver_attributes(data: dict[str, Any]) -> dict[str, Any]:
+    """The latest Peak Saver event, its baseline days and recent results."""
+    peak_saver = data.get("peak_saver") or {}
+    latest = peak_saver.get("latest")
+    if not latest:
+        return {}
+    attrs = public_event(latest)
+    attrs.update(peak_saver.get("details") or {})
+    attrs["recent_events"] = [
+        public_event(event)
+        for event in household_events(peak_saver.get("events") or [])[:RECENT_EVENTS]
+    ]
+    return attrs
 
 
 SENSOR_TYPES: tuple[BCHydroSensorEntityDescription, ...] = (
@@ -294,6 +311,17 @@ SENSOR_TYPES: tuple[BCHydroSensorEntityDescription, ...] = (
             for key, value in (data.get("arrival") or {}).items()
             if key != "state"
         },
+    ),
+    BCHydroSensorEntityDescription(
+        # BC Hydro's verdict on the latest Peak Saver event ("Successful",
+        # "Unsuccessful", "Cancelled"), with its reward, baseline and usage
+        key=SENSOR_PEAK_SAVER_RESULT,
+        translation_key="peak_saver_result",
+        icon="mdi:transmission-tower-export",
+        value_fn=lambda data: (
+            ((data.get("peak_saver") or {}).get("latest") or {}).get("status")
+        ),
+        attr_fn=_peak_saver_attributes,
     ),
 )
 
