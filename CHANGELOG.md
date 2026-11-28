@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-11-28
+
+### Changed
+- The sensors no longer carry the `account_id`, `account_number` and
+  `profile_id` attributes. State attributes reach every Home Assistant user,
+  the recorder, backups and voice or AI assistants, and these identify the
+  customer to BC Hydro. Diagnostics already redacted them. `account_type` and
+  `last_update` stay.
+
 ## [0.3.1] - 2026-11-28
 
 ### Fixed
