@@ -25,16 +25,16 @@ UTC = timezone.utc
 XML_WITH_GENERATION = """<?xml version="1.0" encoding="UTF-8"?>
 <Data evpCurrentDateTime="2026-11-28T09:33:45-08:00" blockStatus="0" nonWan="false">
   <Series type="CONSUMPTION" blockStatus="0">
-    <Point type="SMI" quality="ACTUAL" dateTime="2026-11-22T12:00:01-07:00" endTime="2026-11-22T12:00:01-07:00" value="0.42"/>
-    <Point type="SMI" quality="ACTUAL" dateTime="2026-11-22T13:00:01-07:00" endTime="2026-11-22T13:00:01-07:00" value="0.38"/>
+    <Point type="SMI" quality="ACTUAL" dateTime="2026-11-22T12:00:01-07:00" endTime="2026-11-22T12:00:01-07:00" value="0.40"/>
+    <Point type="SMI" quality="ACTUAL" dateTime="2026-11-22T13:00:01-07:00" endTime="2026-11-22T13:00:01-07:00" value="0.35"/>
   </Series>
   <Consumption type="RIB_TIER1_OFF_PEAK">
-    <Point type="SMI" quality="ACTUAL" dateTime="2026-11-22T12:00:01-07:00" endTime="2026-11-22T12:00:01-07:00" value="0.42"/>
-    <Point type="SMI" quality="ACTUAL" dateTime="2026-11-22T13:00:01-07:00" endTime="2026-11-22T13:00:01-07:00" value="0.38"/>
+    <Point type="SMI" quality="ACTUAL" dateTime="2026-11-22T12:00:01-07:00" endTime="2026-11-22T12:00:01-07:00" value="0.40"/>
+    <Point type="SMI" quality="ACTUAL" dateTime="2026-11-22T13:00:01-07:00" endTime="2026-11-22T13:00:01-07:00" value="0.35"/>
   </Consumption>
   <Consumption type="GENERATION">
-    <Point type="SMI" quality="ACTUAL" dateTime="2026-11-22T12:00:01-07:00" endTime="2026-11-22T12:00:01-07:00" value="2.31"/>
-    <Point type="SMI" quality="ACTUAL" dateTime="2026-11-22T13:00:01-07:00" endTime="2026-11-22T13:00:01-07:00" value="1.87"/>
+    <Point type="SMI" quality="ACTUAL" dateTime="2026-11-22T12:00:01-07:00" endTime="2026-11-22T12:00:01-07:00" value="2.20"/>
+    <Point type="SMI" quality="ACTUAL" dateTime="2026-11-22T13:00:01-07:00" endTime="2026-11-22T13:00:01-07:00" value="1.80"/>
     <Point type="SMI" quality="INVALID" dateTime="2026-11-22T14:00:01-07:00" endTime="2026-11-22T14:00:01-07:00" value="0.00"/>
   </Consumption>
 </Data>"""
@@ -76,8 +76,8 @@ async def test_api_parses_the_generation_tier() -> None:
 
     points = data["tier_consumption"]["GENERATION"]
     assert [(p["date_time"], p["value"], p["quality"]) for p in points] == [
-        ("2026-11-22T12:00:01-07:00", 2.31, "ACTUAL"),
-        ("2026-11-22T13:00:01-07:00", 1.87, "ACTUAL"),
+        ("2026-11-22T12:00:01-07:00", 2.2, "ACTUAL"),
+        ("2026-11-22T13:00:01-07:00", 1.8, "ACTUAL"),
         ("2026-11-22T14:00:01-07:00", 0.0, "INVALID"),
     ]
 

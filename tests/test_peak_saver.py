@@ -40,16 +40,16 @@ EVENT_INFO = {
     "heading": "Wed, Nov 25, 2026 - 4 p.m. to 6 p.m.",
     "accountId": "1234567",
     "profileId": None,
-    "baseLine": "7.24",
-    "totalKwh": "2.00",
-    "changeInConsumption": -5.24,
+    "baseLine": "8.40",
+    "totalKwh": "2.10",
+    "changeInConsumption": -6.30,
     "status": "PASS",
     "consumptionDetails": [
-        "Sunday, November 22, 2026 = 10.98 kWh",
-        "Monday, November 23, 2026 = 5.14 kWh",
-        "Tuesday, November 24, 2026 = 5.61 kWh",
+        "Sunday, November 22, 2026 = 9.60 kWh",
+        "Monday, November 23, 2026 = 7.80 kWh",
+        "Tuesday, November 24, 2026 = 7.80 kWh",
     ],
-    "consumptions": [10.98, 5.14, 5.61],
+    "consumptions": [9.60, 7.80, 7.80],
     "creditAmount": 3,
     "savingPercentage": 72,
     "threshold": 20,
@@ -84,9 +84,9 @@ def test_parse_timeline_reads_every_card(page: str) -> None:
         "outcome": "success",
         "devices_only": False,
         "reward": 3.0,
-        "baseline_kwh": 7.24,
-        "actual_kwh": 2.0,
-        "change_percent": -72.0,
+        "baseline_kwh": 8.40,
+        "actual_kwh": 2.1,
+        "change_percent": -75.0,
         "reduction_target_percent": 20.0,
         "event_id": "1000369",
         "account_id": "1234567",
@@ -177,9 +177,9 @@ def test_parse_clock_midnight() -> None:
 def test_parse_event_info() -> None:
     assert parse_event_info(EVENT_INFO) == {
         "baseline_days": [
-            {"date": "2026-11-22", "kwh": 10.98},
-            {"date": "2026-11-23", "kwh": 5.14},
-            {"date": "2026-11-24", "kwh": 5.61},
+            {"date": "2026-11-22", "kwh": 9.60},
+            {"date": "2026-11-23", "kwh": 7.80},
+            {"date": "2026-11-24", "kwh": 7.80},
         ],
         "bc_hydro_status": "PASS",
     }
@@ -330,7 +330,7 @@ async def test_coordinator_reads_results_and_baseline_days(
     result = await coordinator._fetch_peak_saver()
 
     assert result["latest"]["date"] == "2026-11-25"
-    assert result["details"]["baseline_days"][0] == {"date": "2026-11-22", "kwh": 10.98}
+    assert result["details"]["baseline_days"][0] == {"date": "2026-11-22", "kwh": 9.60}
     coordinator.client.get_peak_saver_event_info.assert_awaited_once_with("1234567", "1000369")
 
     # The details of a finished event never change: not asked for again
@@ -398,8 +398,8 @@ def test_sensor_shows_the_latest_result(page: str) -> None:
     assert description.value_fn(data) == "Successful"
     attrs = description.attr_fn(data)  # type: ignore[misc]
     assert attrs["reward"] == 3.0
-    assert attrs["baseline_kwh"] == 7.24
-    assert attrs["baseline_days"][2] == {"date": "2026-11-24", "kwh": 5.61}
+    assert attrs["baseline_kwh"] == 8.40
+    assert attrs["baseline_days"][2] == {"date": "2026-11-24", "kwh": 7.80}
     assert "account_id" not in attrs
     # Household results only, newest first
     assert [e["date"] for e in attrs["recent_events"]] == [
