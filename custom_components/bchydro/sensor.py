@@ -130,6 +130,27 @@ def _parse_billing_date(date_str: str | None) -> datetime | None:
         return None
 
 
+#: Shown when the timeline was read but holds no household event, as for an
+#: account that is not enrolled in Peak Saver
+PEAK_SAVER_NOT_ENROLLED = "Not enrolled"
+
+
+def _peak_saver_state(data: dict[str, Any]) -> str | None:
+    """BC Hydro's verdict on the latest event, or why there is none.
+
+    Unknown until the timeline has been read once; "Not enrolled" when it was
+    read and has no household event.
+    """
+    peak_saver = data.get("peak_saver") or {}
+    latest = peak_saver.get("latest")
+    if latest:
+        status = latest.get("status")
+        return str(status) if status is not None else None
+    if "events" in peak_saver:
+        return PEAK_SAVER_NOT_ENROLLED
+    return None
+
+
 def _peak_saver_attributes(data: dict[str, Any]) -> dict[str, Any]:
     """The latest Peak Saver event, its baseline days and recent results."""
     peak_saver = data.get("peak_saver") or {}
@@ -315,9 +336,7 @@ SENSOR_TYPES: tuple[BCHydroSensorEntityDescription, ...] = (
         key=SENSOR_PEAK_SAVER_RESULT,
         translation_key="peak_saver_result",
         icon="mdi:transmission-tower-export",
-        value_fn=lambda data: (
-            ((data.get("peak_saver") or {}).get("latest") or {}).get("status")
-        ),
+        value_fn=_peak_saver_state,
         attr_fn=_peak_saver_attributes,
     ),
 )

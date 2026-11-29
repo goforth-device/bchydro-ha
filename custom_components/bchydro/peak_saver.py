@@ -44,7 +44,7 @@ def _text(node: Tag | None) -> str:
 
 
 def _number(text: str) -> float | None:
-    """First number in text ("$3", "7.24 kWh", "72% decrease"), if any."""
+    """First number in text ("$3", "8.40 kWh", "75% decrease"), if any."""
     match = _NUMBER.search(text.replace(",", ""))
     return float(match.group()) if match else None
 

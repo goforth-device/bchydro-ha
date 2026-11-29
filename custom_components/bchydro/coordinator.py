@@ -136,6 +136,8 @@ class BCHydroDataUpdateCoordinator(TimestampDataUpdateCoordinator):
         # the baseline details already fetched, by event id (they never change)
         self._last_peak_saver: dict[str, Any] = {}
         self._peak_saver_details: dict[str, dict[str, Any]] = {}
+        # Warn once per run of failures, not on every update
+        self._peak_saver_failing = False
         # Set when a check got the profile but not everything else; the daily
         # schedule then retries instead of waiting for tomorrow
         self._check_incomplete = False
@@ -235,8 +237,20 @@ class BCHydroDataUpdateCoordinator(TimestampDataUpdateCoordinator):
                 raise BCHydroApiError(f"unexpected timeline answer {type(page).__name__}")
             events = parse_timeline(page)
         except Exception as err:  # noqa: BLE001 - optional extra, keep the rest
-            _LOGGER.warning("Failed to get Peak Saver results: %s", err)
+            if self._peak_saver_failing:
+                _LOGGER.debug("Still failing to get Peak Saver results: %s", err)
+            else:
+                _LOGGER.warning(
+                    "Failed to get Peak Saver results (logged once until they "
+                    "come back): %s",
+                    err,
+                )
+                self._peak_saver_failing = True
             return self._last_peak_saver
+
+        if self._peak_saver_failing:
+            _LOGGER.info("Peak Saver results are available again")
+            self._peak_saver_failing = False
 
         latest = latest_result(events)
         details: dict[str, Any] = {}
