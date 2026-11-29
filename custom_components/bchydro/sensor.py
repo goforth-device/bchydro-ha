@@ -25,15 +25,12 @@ from homeassistant.helpers.typing import StateType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
-    ATTR_ACCOUNT_ID,
-    ATTR_ACCOUNT_NUMBER,
     ATTR_ACCOUNT_TYPE,
     ATTR_BILLING_END,
     ATTR_BILLING_START,
     ATTR_DAILY_CONSUMPTION,
     ATTR_DAYS_IN_BILLING_PERIOD,
     ATTR_LAST_UPDATE,
-    ATTR_PROFILE_ID,
     ATTR_RATE_CATEGORY,
     ATTR_RATE_GROUP,
     DOMAIN,
@@ -385,13 +382,13 @@ class BCHydroSensor(CoordinatorEntity[BCHydroDataUpdateCoordinator], SensorEntit
         if self.entity_description.attr_fn:
             attrs = self.entity_description.attr_fn(self.coordinator.data)
 
-        # Add common attributes
+        # Add common attributes. The account number, BC Hydro's account id and
+        # the login (profile) name are left out: state attributes reach every
+        # HA user, the recorder, backups and voice/AI assistants, and these
+        # identify the customer to BC Hydro.
         profile = self.coordinator.data.get("profile", {})
         attrs.update(
             {
-                ATTR_ACCOUNT_ID: profile.get("evpAccountId"),
-                ATTR_ACCOUNT_NUMBER: profile.get("evpAccount"),
-                ATTR_PROFILE_ID: profile.get("evpProfileId"),
                 ATTR_ACCOUNT_TYPE: profile.get("accountType"),
                 ATTR_LAST_UPDATE: self.coordinator.last_update_success,
             }
