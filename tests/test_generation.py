@@ -101,8 +101,8 @@ def test_generation_metadata() -> None:
 
 def test_merge_series_first_import_writes_every_actual_hour() -> None:
     points = [
-        gen("2026-11-22T12:00:01-07:00", 2.31),
-        gen("2026-11-22T13:00:01-07:00", 1.87),
+        gen("2026-11-22T12:00:01-07:00", 2.20),
+        gen("2026-11-22T13:00:01-07:00", 1.80),
         gen("2026-11-22T14:00:01-07:00", 0.0, "INVALID"),
         gen("", 9.9),
         gen("not a date", 9.9),
@@ -111,14 +111,14 @@ def test_merge_series_first_import_writes_every_actual_hour() -> None:
 
     assert changed
     assert [(r["start"], r["state"], round(r["sum"], 2)) for r in rows] == [
-        (utc(22, 19), 2.31, 2.31),
-        (utc(22, 20), 1.87, 4.18),
+        (utc(22, 19), 2.20, 2.20),
+        (utc(22, 20), 1.80, 4.00),
     ]
 
 
 def test_merge_series_up_to_date_writes_nothing() -> None:
-    stored = {utc(22, 19): StoredHour(2.31, 12.31), utc(22, 20): StoredHour(1.87, 14.18)}
-    points = [gen("2026-11-22T12:00:01-07:00", 2.31), gen("2026-11-22T13:00:01-07:00", 1.87)]
+    stored = {utc(22, 19): StoredHour(2.20, 12.20), utc(22, 20): StoredHour(1.80, 14.00)}
+    points = [gen("2026-11-22T12:00:01-07:00", 2.20), gen("2026-11-22T13:00:01-07:00", 1.80)]
 
     rows, changed = _merge_series(points, utc(22, 19), stored, 10.0)
 
@@ -128,14 +128,14 @@ def test_merge_series_up_to_date_writes_nothing() -> None:
 
 def test_merge_series_follows_a_correction_and_keeps_unreported_hours() -> None:
     stored = {
-        utc(22, 19): StoredHour(2.31, 12.31),
-        utc(22, 20): StoredHour(1.87, 14.18),
-        utc(22, 21): StoredHour(0.50, 14.68),
+        utc(22, 19): StoredHour(2.20, 12.20),
+        utc(22, 20): StoredHour(1.80, 14.00),
+        utc(22, 21): StoredHour(0.50, 14.50),
     }
     points = [
         # Before the window: ignored
         gen("2026-11-21T12:00:01-07:00", 5.0),
-        gen("2026-11-22T12:00:01-07:00", 2.31),
+        gen("2026-11-22T12:00:01-07:00", 2.20),
         # Revised by BC Hydro
         gen("2026-11-22T13:00:01-07:00", 1.97),
         # 14:00 is no longer ACTUAL: the recorded value stays
@@ -148,9 +148,9 @@ def test_merge_series_follows_a_correction_and_keeps_unreported_hours() -> None:
 
     assert changed
     assert [(r["start"], r["state"], round(r["sum"], 2)) for r in rows] == [
-        (utc(22, 20), 1.97, 14.28),
-        (utc(22, 21), 0.50, 14.78),
-        (utc(22, 22), 0.25, 15.03),
+        (utc(22, 20), 1.97, 14.17),
+        (utc(22, 21), 0.50, 14.67),
+        (utc(22, 22), 0.25, 14.92),
     ]
 
 
@@ -168,7 +168,7 @@ async def test_first_generation_import(
     hass: HomeAssistant, mock_recorder, mock_add_statistics
 ) -> None:
     mock_recorder.async_add_executor_job.return_value = {}
-    data = {"tier_consumption": {"GENERATION": [gen("2026-11-22T12:00:01-07:00", 2.31)]}}
+    data = {"tier_consumption": {"GENERATION": [gen("2026-11-22T12:00:01-07:00", 2.20)]}}
 
     await _async_import_generation(hass, data, LEGACY_STATISTICS)
 
@@ -176,7 +176,7 @@ async def test_first_generation_import(
     assert mock_recorder.async_add_executor_job.call_count == 1
     meta, rows = mock_add_statistics.call_args.args[1:]
     assert meta["statistic_id"] == "bchydro:energy_generation"
-    assert [(r["start"], r["sum"]) for r in rows] == [(utc(22, 19), 2.31)]
+    assert [(r["start"], r["sum"]) for r in rows] == [(utc(22, 19), 2.20)]
 
 
 async def test_generation_rewrite_continues_from_the_sum_before_the_window(
@@ -186,20 +186,20 @@ async def test_generation_rewrite_continues_from_the_sum_before_the_window(
     window_start = last - timedelta(days=REWRITE_DAYS)
     stat_id = "bchydro:energy_generation"
     mock_recorder.async_add_executor_job.side_effect = [
-        {stat_id: [row(last, 1.87, 104.18)]},
+        {stat_id: [row(last, 1.80, 104.00)]},
         {
             stat_id: [
                 row(window_start - timedelta(hours=1), 0.0, 100.0),
-                row(utc(22, 19), 2.31, 102.31),
-                row(utc(22, 20), 1.87, 104.18),
+                row(utc(22, 19), 2.20, 102.20),
+                row(utc(22, 20), 1.80, 104.00),
             ]
         },
     ]
     data = {
         "tier_consumption": {
             "GENERATION": [
-                gen("2026-11-22T12:00:01-07:00", 2.31),
-                gen("2026-11-22T13:00:01-07:00", 1.87),
+                gen("2026-11-22T12:00:01-07:00", 2.20),
+                gen("2026-11-22T13:00:01-07:00", 1.80),
                 gen("2026-11-22T14:00:01-07:00", 0.40),
             ]
         }
@@ -209,7 +209,7 @@ async def test_generation_rewrite_continues_from_the_sum_before_the_window(
 
     rows = mock_add_statistics.call_args.args[2]
     assert [(r["start"], r["state"], round(r["sum"], 2)) for r in rows] == [
-        (utc(22, 21), 0.40, 104.58)
+        (utc(22, 21), 0.40, 104.40)
     ]
 
 
@@ -219,14 +219,14 @@ async def test_generation_rewrite_without_an_hour_before_the_window(
     """History starts inside the window: continue from the first hour's base."""
     stat_id = "bchydro:energy_generation"
     mock_recorder.async_add_executor_job.side_effect = [
-        {stat_id: [row(utc(22, 20), 1.87, 4.18)]},
-        {stat_id: [row(utc(22, 19), 2.31, 2.31), row(utc(22, 20), 1.87, 4.18)]},
+        {stat_id: [row(utc(22, 20), 1.80, 4.00)]},
+        {stat_id: [row(utc(22, 19), 2.20, 2.20), row(utc(22, 20), 1.80, 4.00)]},
     ]
     data = {
         "tier_consumption": {
             "GENERATION": [
-                gen("2026-11-22T12:00:01-07:00", 2.31),
-                gen("2026-11-22T13:00:01-07:00", 1.87),
+                gen("2026-11-22T12:00:01-07:00", 2.20),
+                gen("2026-11-22T13:00:01-07:00", 1.80),
             ]
         }
     }
@@ -241,15 +241,15 @@ async def test_generation_rewrite_with_nothing_stored_in_the_window(
 ) -> None:
     stat_id = "bchydro:energy_generation"
     mock_recorder.async_add_executor_job.side_effect = [
-        {stat_id: [row(utc(22, 20), 1.87, 4.18)]},
+        {stat_id: [row(utc(22, 20), 1.80, 4.00)]},
         {},
     ]
-    data = {"tier_consumption": {"GENERATION": [gen("2026-11-22T13:00:01-07:00", 1.87)]}}
+    data = {"tier_consumption": {"GENERATION": [gen("2026-11-22T13:00:01-07:00", 1.80)]}}
 
     await _async_import_generation(hass, data, LEGACY_STATISTICS)
 
     rows = mock_add_statistics.call_args.args[2]
-    assert [(r["start"], r["sum"]) for r in rows] == [(utc(22, 20), 1.87)]
+    assert [(r["start"], r["sum"]) for r in rows] == [(utc(22, 20), 1.80)]
 
 
 async def test_import_statistics_records_generation_from_the_same_response(
@@ -260,9 +260,9 @@ async def test_import_statistics_records_generation_from_the_same_response(
     client.get_consumption_data = AsyncMock(
         return_value={
             "hourly_consumption": [
-                {"date_time": "2026-11-22T12:00:01-07:00", "value": 0.42, "cost": 0.05, "quality": "ACTUAL"}
+                {"date_time": "2026-11-22T12:00:01-07:00", "value": 0.40, "cost": 0.05, "quality": "ACTUAL"}
             ],
-            "tier_consumption": {"GENERATION": [gen("2026-11-22T12:00:01-07:00", 2.31)]},
+            "tier_consumption": {"GENERATION": [gen("2026-11-22T12:00:01-07:00", 2.20)]},
         }
     )
 
@@ -286,9 +286,9 @@ async def test_a_generation_failure_does_not_block_consumption(
     client.get_consumption_data = AsyncMock(
         return_value={
             "hourly_consumption": [
-                {"date_time": "2026-11-22T12:00:01-07:00", "value": 0.42, "cost": 0.05, "quality": "ACTUAL"}
+                {"date_time": "2026-11-22T12:00:01-07:00", "value": 0.40, "cost": 0.05, "quality": "ACTUAL"}
             ],
-            "tier_consumption": {"GENERATION": [gen("2026-11-22T12:00:01-07:00", 2.31)]},
+            "tier_consumption": {"GENERATION": [gen("2026-11-22T12:00:01-07:00", 2.20)]},
         }
     )
 
