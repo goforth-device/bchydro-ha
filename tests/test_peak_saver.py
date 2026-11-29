@@ -1,5 +1,6 @@
 """Tests for reading Peak Saver results from BC Hydro's timeline."""
 from datetime import date
+import logging
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -347,6 +348,29 @@ async def test_coordinator_keeps_the_last_result_when_the_timeline_fails(
     assert await coordinator._fetch_peak_saver() is first
 
 
+async def test_coordinator_warns_once_while_the_timeline_keeps_failing(
+    coordinator: BCHydroDataUpdateCoordinator, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG, logger="custom_components.bchydro.coordinator")
+    coordinator.client.get_peak_saver_timeline.side_effect = BCHydroApiError("no access")
+
+    for _ in range(3):
+        await coordinator._fetch_peak_saver()
+
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert "Failed to get Peak Saver results" in warnings[0].getMessage()
+    assert sum("Still failing" in r.getMessage() for r in caplog.records) == 2
+
+    # Once it works again, a later failure is reported again
+    coordinator.client.get_peak_saver_timeline.side_effect = None
+    await coordinator._fetch_peak_saver()
+    assert any("available again" in r.getMessage() for r in caplog.records)
+    coordinator.client.get_peak_saver_timeline.side_effect = BCHydroApiError("no access")
+    await coordinator._fetch_peak_saver()
+    assert len([r for r in caplog.records if r.levelno == logging.WARNING]) == 2
+
+
 async def test_coordinator_without_event_details(
     coordinator: BCHydroDataUpdateCoordinator,
 ) -> None:
@@ -378,6 +402,9 @@ async def test_coordinator_not_enrolled(coordinator: BCHydroDataUpdateCoordinato
     result = await coordinator._fetch_peak_saver()
 
     assert result == {"events": [], "latest": None, "details": {}}
+    description = next(d for d in SENSOR_TYPES if d.key == SENSOR_PEAK_SAVER_RESULT)
+    assert description.value_fn({"peak_saver": result}) == "Not enrolled"
+    assert description.attr_fn({"peak_saver": result}) == {}  # type: ignore[misc]
 
 
 # --- Sensor ------------------------------------------------------------------

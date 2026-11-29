@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-11-28
+
+### Changed
+- Peak Saver result shows "Not enrolled" instead of "Unknown" when the
+  timeline holds no event, as for an account not in Peak Saver.
+- A Peak Saver timeline that keeps failing is logged as a warning once, then
+  at debug level until it works again, instead of a warning on every update.
+
 ## [0.3.2] - 2026-11-28
 
 ### Changed
