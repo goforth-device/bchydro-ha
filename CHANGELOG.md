@@ -7,47 +7,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.3.3] - 2026-11-28
+## [0.3.1] - 2026-12-01
 
-### Changed
-- Peak Saver result shows "Not enrolled" instead of "Unknown" when the
-  timeline holds no event, as for an account not in Peak Saver.
-- A Peak Saver timeline that keeps failing is logged as a warning once, then
-  at debug level until it works again, instead of a warning on every update.
-
-## [0.3.2] - 2026-11-28
-
-### Changed
-- The sensors no longer carry the `account_id`, `account_number` and
-  `profile_id` attributes. State attributes reach every Home Assistant user,
-  the recorder, backups and voice or AI assistants, and these identify the
-  customer to BC Hydro. Diagnostics already redacted them. `account_type` and
-  `last_update` stay.
-
-## [0.3.1] - 2026-11-28
+### Added
+- *Daily figures follow* option: the daily sensors ("yesterday" and the daily
+  breakdown) can use Home Assistant's time zone instead of BC Hydro's days.
+  BC Hydro labels and totals days in BC time (UTC-7); the East Kootenay keeps
+  Alberta time (UTC-6 all year), so its local days are an hour off BC Hydro's
+  (#7). The default stays BC Hydro's days, which match the portal and the bill.
+  Readings are never moved.
 
 ### Fixed
-- Peak Saver result: the reward, baseline, actual usage, change and target
-  came back empty. BC Hydro sends the integration the desktop layout of the
-  timeline page, which names these differently from the mobile one a phone
-  browser gets. Both layouts are now read, and the "Devices only" cards of the
-  desktop layout are recognised.
-- Peak Saver windows that run past midnight ("11:30 p.m. to 12:30 a.m.") now
-  end on the next day instead of before they start.
+- Hours BC Hydro marks as ESTIMATED were left out of the Energy dashboard.
+  BC Hydro estimates a reading when the meter did not report, and often keeps
+  the estimate (it bills on it); since 0.2.1 the statistics rebuild only took
+  ACTUAL hours, so on estimated days the dashboard showed a fraction of the
+  real use (on one account 108 hours, 32.67 kWh over Nov 21-30 2026; Nov 27
+  showed 0.13 kWh instead of 5.96). Estimated readings are now recorded and
+  replaced when BC Hydro finalizes them; the first import after updating fills
+  in the last 30 days.
+- The diagnostics' `latest_hourly` showed BC Hydro's trailing INVALID padding
+  instead of the newest real readings; it now lists the newest readings and
+  how many padding hours follow them.
 
-## [0.3.0] - 2026-11-28
+## [0.3.0] - 2026-11-29
 
 ### Added
 - Energy sent to the grid, for net metering accounts: BC Hydro's hourly
   consumption answer already carried it as a GENERATION tier. It is recorded as
   the `bchydro:energy_generation` statistic (one per account), ready for the
   Energy dashboard's "Return to grid", and follows BC Hydro's corrections over
-  the same 30-day window as consumption. Same request, no extra load on BC Hydro.
+  the same 30-day window as consumption, using the same rewrite code. Same
+  request, no extra load on BC Hydro. Accounts without generation get no
+  statistic.
 - **Peak Saver result** sensor: BC Hydro's verdict on the latest Peak Saver
-  event, with the reward, baseline, actual usage, change, target, the days the
-  baseline was averaged from, and the last 10 results. Read from the Peak Saver
-  timeline once per update; the baseline days are fetched once per event.
-  Failures only log: they never hold back the consumption data.
+  event (Successful, Unsuccessful, Cancelled), with the reward, baseline,
+  actual usage, change, target, the days the baseline was averaged from, and
+  the last 10 results. Read from the Peak Saver timeline once per update, in
+  either the desktop or the mobile layout BC Hydro serves; the baseline days
+  are fetched once per event. "Devices only" cards are left out of the result.
+  Accounts with no Peak Saver event show "Not enrolled". Failures never hold
+  back the consumption data, and a timeline that keeps failing is logged as a
+  warning once, then at debug level until it works again.
+
+### Changed
+- **Breaking:** the sensors no longer carry the `account_id`,
+  `account_number` and `profile_id` attributes. State attributes reach every
+  Home Assistant user, the recorder, backups and voice or AI assistants, and
+  these identify the customer to BC Hydro. Diagnostics already redacted them.
+  `account_type` and `last_update` stay. Templates or automations that read
+  those attributes need updating.
 
 ## [0.2.2] - 2026-11-18
 
